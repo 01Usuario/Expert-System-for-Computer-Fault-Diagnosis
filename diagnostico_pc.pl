@@ -95,3 +95,23 @@ solucion(software, [
     'Desinstala programas sospechosos o recientes.',
     'Analiza el equipo con un antivirus/antimalware actualizado.',
     'Restaura el sistema a un punto anterior o actualiza los programas afectados.']).
+
+    /* ==========================================================================
+   2. REGLAS DE DESCARTE  (negación como fracaso finito + corte)
+   ========================================================================== */
+
+% Una falla se descarta si un síntoma requisito fue negado...
+descartada(Falla) :-
+    requisito(Falla, S),
+    no(S), !.
+% ...o si hay un síntoma presente que la hace imposible.
+descartada(Falla) :-
+    incompatible(Falla, S),
+    si(S), !.
+
+% Un síntoma es relevante si pertenece a alguna falla NO descartada.
+% El corte evita seguir buscando una vez que se encuentra una falla viva.
+relevante(S) :-
+    falla(F, _, _, Sintomas),
+    memberchk(S, Sintomas),
+    \+ descartada(F), !.
