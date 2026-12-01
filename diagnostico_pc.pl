@@ -115,3 +115,54 @@ relevante(S) :-
     falla(F, _, _, Sintomas),
     memberchk(S, Sintomas),
     \+ descartada(F), !.
+/* ==========================================================================
+   3. INTERACCIÓN CON EL USUARIO (predicados dinámicos)
+   ========================================================================== */
+
+iniciar :-
+    limpiar,
+    banner,
+    hacer_preguntas,
+    nl,
+    diagnosticar.
+
+limpiar :- retractall(si(_)), retractall(no(_)).
+
+banner :-
+    nl,
+    writeln('=============================================='),
+    writeln('  SISTEMA EXPERTO - DIAGNÓSTICO DE PC'),
+    writeln('=============================================='),
+    writeln('Responde cada pregunta con "si" o "no".'), nl.
+
+hacer_preguntas :-
+    forall(sintoma(S, Pregunta),
+           (   relevante(S)
+           ->  preguntar(S, Pregunta)
+           ;   true
+           )).
+
+% Si ya se respondió, no se vuelve a preguntar (corte).
+preguntar(S, _) :- ( si(S) ; no(S) ), !.
+preguntar(S, Pregunta) :-
+    format('~w (si/no)~n> ', [Pregunta]),
+    leer_respuesta(R),
+    registrar(S, R).
+
+registrar(S, si) :- assertz(si(S)).
+registrar(S, no) :- assertz(no(S)).
+
+leer_respuesta(R) :-
+    read_line_to_string(user_input, L0),
+    (   L0 == end_of_file
+    ->  R = no
+    ;   string_lower(L0, L1),
+        normalize_space(string(L), L1),
+        clasificar(L, R)
+    ).
+
+clasificar(L, si) :- member(L, ["si", "sí", "s", "y", "yes"]), !.
+clasificar(L, no) :- member(L, ["no", "n"]), !.
+clasificar(_, R)  :-
+    write('Por favor responde "si" o "no".\n> '),
+    leer_respuesta(R).
