@@ -166,3 +166,56 @@ clasificar(L, no) :- member(L, ["no", "n"]), !.
 clasificar(_, R)  :-
     write('Por favor responde "si" o "no".\n> '),
     leer_respuesta(R).
+/* ==========================================================================
+   4. PUNTUACIÓN PONDERADA Y ORDENAMIENTO
+   ========================================================================== */
+
+bono_total(20).   % bono si se cumplen todos los síntomas
+
+% puntaje(Falla, Puntos, Cumplidos, Total)
+puntaje(Falla, Puntos, Cumplidos, Total) :-
+    falla(Falla, _, Base, Sintomas),
+    length(Sintomas, Total),
+    include(si, Sintomas, Presentes),
+    length(Presentes, Cumplidos),
+    bono_total(B),
+    (   Cumplidos =:= Total -> Bono = B ; Bono = 0 ),
+    Puntos is Base * Cumplidos / Total + Bono.
+
+% candidato(Falla, Puntos): fallas viables con al menos un síntoma
+candidato(Falla, Puntos) :-
+    falla(Falla, _, _, _),
+    \+ descartada(Falla),
+    puntaje(Falla, Puntos, Cumplidos, _),
+    Cumplidos > 0.
+
+diagnosticar :-
+    findall(P-F, candidato(F, P), Lista),
+    (   Lista == []
+    ->  writeln('No se encontraron fallas probables con los síntomas indicados.'),
+        writeln('Se recomienda llevar el equipo a revisión técnica.')
+    ;   sort(1, @>=, Lista, Ordenados),
+        writeln('--------------- DIAGNÓSTICOS (de mayor a menor probabilidad) ---------------'),
+        mostrar(Ordenados, 1)
+    ).
+
+mostrar([], _).
+mostrar([Puntos-Falla | Resto], N) :-
+    falla(Falla, Nombre, _, _),
+    puntaje(Falla, _, Cumplidos, Total),
+    nl,
+    format('#~d  ~w~n', [N, Nombre]),
+    format('    Puntuación: ~1f   (síntomas cumplidos: ~d de ~d)~n', [Puntos, Cumplidos, Total]),
+    writeln('    Plan de acción:'),
+    solucion(Falla, Pasos),
+    mostrar_pasos(Pasos, 1),
+    N1 is N + 1,
+    mostrar(Resto, N1).
+
+mostrar_pasos([], _).
+mostrar_pasos([Paso | Resto], K) :-
+    format('      ~d. ~w~n', [K, Paso]),
+    K1 is K + 1,
+    mostrar_pasos(Resto, K1).
+
+:- initialization((writeln('Sistema cargado. Escribe: ?- iniciar.'))).
