@@ -1,28 +1,34 @@
+:- encoding(utf8).
 /*  ==========================================================================
     SISTEMA EXPERTO PARA DIAGNÓSTICO DE FALLAS DE COMPUTADORA
     Paradigma: Programación Lógica (Prolog / SWI-Prolog)
- 
+
     Uso:   ?- [diagnostico_pc].
            ?- iniciar.
     ========================================================================== */
- 
+
 :- use_module(library(readutil)).
 :- use_module(library(apply)).
 :- use_module(library(lists)).
- 
+
 % Base de datos dinámica: respuestas del usuario (metaprogramación)
 :- dynamic si/1, no/1.
- 
+
 /* ==========================================================================
    1. BASE DE CONOCIMIENTO
    ========================================================================== */
- 
+
 % sintoma(Id, Pregunta)  -- el orden de las cláusulas es el orden de las preguntas
+sintoma(es_laptop,            '¿El equipo es una laptop (portátil con batería)?').
 sintoma(no_enciende,          '¿La PC no enciende en absoluto (sin luces ni ventiladores)?').
 sintoma(enciende_sin_video,   '¿Enciende y los ventiladores giran, pero no hay imagen?').
 sintoma(pitidos,              '¿Emite pitidos al encender?').
 sintoma(olor_quemado,         '¿Percibes olor a quemado o ves componentes dañados?').
 sintoma(se_apaga_sola,        '¿Se apaga sola de forma repentina?').
+sintoma(bateria_dura_poco,    '¿La batería dura mucho menos que antes?').
+sintoma(se_apaga_sin_cargador,'¿Se apaga al desconectar el cargador?').
+sintoma(no_carga,             '¿No carga al conectar el cargador o el indicador no cambia?').
+sintoma(bateria_hinchada,     '¿La batería se ve hinchada o deforma la tapa o el touchpad?').
 sintoma(reinicios_aleatorios, '¿Se reinicia sola sin previo aviso?').
 sintoma(pantalla_azul,        '¿Aparecen pantallas azules de error?').
 sintoma(artefactos_video,     '¿Ves rayas, parpadeos o colores extraños en pantalla?').
@@ -34,10 +40,13 @@ sintoma(lentitud_extrema,     '¿El equipo está extremadamente lento?').
 sintoma(no_arranca_so,        '¿Muestra "no boot device" o el sistema operativo no carga?').
 sintoma(archivos_corruptos,   '¿Hay archivos que desaparecen o se corrompen?').
 sintoma(programas_se_cierran, '¿Los programas se cierran solos o se congelan?').
+sintoma(puertos_fallan,       '¿Fallan puertos USB, audio o ranuras de forma intermitente?').
+sintoma(bios_reinicia,        '¿Se pierde la fecha/hora o la BIOS vuelve a valores de fábrica?').
+sintoma(condensadores_hinchados,'¿Ves condensadores hinchados o con fugas en la placa madre?').
 sintoma(publicidad_emergente, '¿Aparece publicidad emergente o programas que no instalaste?').
 sintoma(actualizacion_reciente,'¿Los problemas empezaron tras instalar una actualización o programa?').
- 
- % falla(Id, Nombre, PuntajeBase, SintomasAsociados)
+
+% falla(Id, Nombre, PuntajeBase, SintomasAsociados)
 falla(fuente_poder,       'Falla de la fuente de poder', 60,
       [no_enciende, se_apaga_sola, olor_quemado, bajo_carga]).
 falla(ram,                'Memoria RAM defectuosa o mal conectada', 55,
@@ -50,11 +59,17 @@ falla(disco_duro,         'Falla del disco duro', 55,
       [ruidos_disco, lentitud_extrema, no_arranca_so, archivos_corruptos, pantalla_azul]).
 falla(sistema_operativo,  'Sistema operativo dañado', 45,
       [no_arranca_so, pantalla_azul, archivos_corruptos, actualizacion_reciente]).
+falla(bateria,            'Batería defectuosa o agotada (laptop)', 50,
+      [es_laptop, bateria_dura_poco, se_apaga_sin_cargador, no_carga, bateria_hinchada]).
+falla(placa_madre,        'Falla de la placa madre', 50,
+      [no_enciende, enciende_sin_video, reinicios_aleatorios, puertos_fallan,
+       bios_reinicia, condensadores_hinchados]).
 falla(software,           'Problemas de software o malware', 40,
       [programas_se_cierran, lentitud_extrema, publicidad_emergente, actualizacion_reciente]).
 
 % requisito(Falla, Sintoma): síntoma necesario; si el usuario dice "no", se descarta.
 requisito(sobrecalentamiento, temperatura_alta).
+requisito(bateria,            es_laptop).
 
 % incompatible(Falla, Sintoma): si el síntoma está presente, la falla es imposible.
 incompatible(sistema_operativo, no_enciende).
@@ -65,6 +80,8 @@ incompatible(software,          enciende_sin_video).
 incompatible(software,          pitidos).
 incompatible(sistema_operativo, pitidos).
 incompatible(sistema_operativo, enciende_sin_video).
+incompatible(software,          condensadores_hinchados).
+incompatible(sistema_operativo, condensadores_hinchados).
 
 % solucion(Falla, PlanDeAccion)
 solucion(fuente_poder, [
@@ -91,12 +108,20 @@ solucion(sistema_operativo, [
     'Arranca desde un medio de instalación y usa la reparación de inicio.',
     'Ejecuta "sfc /scannow" y "DISM /RestoreHealth" si puedes entrar.',
     'Como último recurso, respalda tus datos y reinstala el sistema operativo.']).
+solucion(bateria, [
+    'Si está hinchada, deja de usarla de inmediato y no la perfores ni la cargues.',
+    'Prueba la laptop solo con el cargador (sin batería) y revisa el estado con el informe de batería del sistema.',
+    'Reemplaza la batería por una original o compatible de calidad; verifica también el cargador.']).
+solucion(placa_madre, [
+    'Desconecta todo y revisa visualmente la placa: condensadores hinchados, quemaduras o fugas.',
+    'Reinicia la BIOS (quita la pila CMOS unos minutos) y prueba con RAM, video y fuente mínimos.',
+    'Si persiste, lleva la placa a un técnico o reemplázala por una compatible con tu procesador y RAM.']).
 solucion(software, [
     'Desinstala programas sospechosos o recientes.',
     'Analiza el equipo con un antivirus/antimalware actualizado.',
     'Restaura el sistema a un punto anterior o actualiza los programas afectados.']).
 
-    /* ==========================================================================
+/* ==========================================================================
    2. REGLAS DE DESCARTE  (negación como fracaso finito + corte)
    ========================================================================== */
 
@@ -115,6 +140,7 @@ relevante(S) :-
     falla(F, _, _, Sintomas),
     memberchk(S, Sintomas),
     \+ descartada(F), !.
+
 /* ==========================================================================
    3. INTERACCIÓN CON EL USUARIO (predicados dinámicos)
    ========================================================================== */
@@ -166,6 +192,7 @@ clasificar(L, no) :- member(L, ["no", "n"]), !.
 clasificar(_, R)  :-
     write('Por favor responde "si" o "no".\n> '),
     leer_respuesta(R).
+
 /* ==========================================================================
    4. PUNTUACIÓN PONDERADA Y ORDENAMIENTO
    ========================================================================== */
